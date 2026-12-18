@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Smart Controller Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+<main class="container">
+
+    <header>
+        <div>
+            <p class="eyebrow">WAVESHARE ESP32-S3</p>
+            <h1>Smart Controller Dashboard</h1>
+            <p class="muted">Lights · Sensors · Safety · Fumigation · Network</p>
+        </div>
+
+        <div class="connection panel">
+            <label>
+                Controller IP
+                <input id="ip" value="192.168.4.1">
+            </label>
+
+            <label>
+                Port
+                <input id="port" type="number" value="80">
+            </label>
+
+            <button onclick="connectController()">Connect</button>
+            <span id="connectionStatus" class="status">Not connected</span>
+        </div>
+    </header>
+
+    <nav class="tabs">
+        <button class="tab active" data-tab="dashboard">Dashboard</button>
+        <button class="tab" data-tab="fumigation">Fumigation</button>
+        <button class="tab" data-tab="utility">Utilities</button>
+        <button class="tab" data-tab="network">Network & Devices</button>
+    </nav>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="view active">
+
+        <div class="grid two">
+            <article class="panel">
+                <h2>Lighting control</h2>
+
+                <div class="actions">
+                    <button class="on" onclick="controlAll(true)">ALL ON</button>
+                    <button class="off" onclick="controlAll(false)">ALL OFF</button>
+                </div>
+
+                <div id="lightsContainer" class="cards">
+                    Connect to load lights.
+                </div>
+            </article>
+
+            <article class="panel">
+                <h2>Gas monitoring</h2>
+                <div id="gasContainer" class="cards">No data yet.</div>
+            </article>
+        </div>
+
+        <div class="grid two">
+            <article class="panel">
+                <h2>Differential pressure</h2>
+                <div id="pressureCards" class="metric">—</div>
+                <div class="actions">
+                    <button onclick="loadPressure()">Refresh</button>
+                </div>
+            </article>
+
+            <article class="panel">
+                <h2>Safety status</h2>
+                <div id="safetyStatus" class="status">—</div>
+                <div id="safetyDetails" class="details"></div>
+            </article>
+        </div>
+
+        <article class="panel">
+            <h2>Second ESP32 · Temperature & humidity</h2>
+
+            <div id="secondEspCards" class="cards">No data yet.</div>
+
+            <div class="grid two">
+                <label>
+                    Temperature setpoint (°C)
+                    <input id="tempSetpointInput" type="number" step="0.1" value="25">
+                </label>
+
+                <label>
+                    Humidity setpoint (%)
+                    <input id="humiditySetpointInput" type="number"
+                           step="0.1" min="0" max="100" value="50">
+                </label>
+            </div>
+
+            <div class="actions">
+                <button onclick="setTemperatureSetpoint()">Send temperature</button>
+                <button onclick="setHumiditySetpoint()">Send humidity</button>
+            </div>
+
+            <p id="setpointStatus" class="muted"></p>
+        </article>
+
+    </section>
+
+    <!-- FUMIGATION -->
+    <section id="fumigation" class="view">
+
+        <div class="grid two">
+
+            <article class="panel">
+                <h2>Fumigation control</h2>
+
+                <div id="fumStatus" class="metric">—</div>
+                <div id="fumTimer" class="timer">00:00</div>
+
+                <div class="actions wrap">
+                    <button onclick="fumigationRequest()">Request</button>
+                    <button onclick="fumigationConfirm()">Confirm</button>
+                    <button class="off" onclick="fumigationStop()">Stop</button>
+                    <button onclick="fumigationCancel()">Cancel</button>
+                    <button onclick="fumigationAcknowledge()">Acknowledge</button>
+                </div>
+            </article>
+
+            <article class="panel">
+                <h2>Fumigation settings</h2>
+
+                <label>
+                    Delay (seconds)
+                    <input id="fumDelay" type="number" min="0">
+                </label>
+
+                <label>
+                    Runtime (seconds)
+                    <input id="fumRun" type="number" min="1">
+                </label>
+
+                <button onclick="saveFumigationSettings()">Save settings</button>
+
+                <p class="muted">
+                    Fumigation actions are still subject to the controller's
+                    built-in occupancy, sensor and emergency-stop interlocks.
+                </p>
+            </article>
+
+        </div>
+    </section>
+
+    <!-- UTILITIES -->
+    <section id="utility" class="view">
+
+        <div class="grid two">
+
+            <article class="panel">
+                <h2>Pressure calibration</h2>
+
+                <div class="grid two">
+                    <label>V0 (mV)
+                        <input id="calV0" type="number" step="0.1">
+                    </label>
+
+                    <label>P0 (Pa)
+                        <input id="calP0" type="number" step="0.1" value="0">
+                    </label>
+
+                    <label>V1 (mV)
+                        <input id="calV1" type="number" step="0.1">
+                    </label>
+
+                    <label>P1 (Pa)
+                        <input id="calP1" type="number" step="0.1">
+                    </label>
+                </div>
+
+                <div class="actions wrap">
+                    <button onclick="readCalibrationPoint('v0')">Read V0</button>
+                    <button onclick="readCalibrationPoint('v1')">Read V1</button>
+                    <button onclick="applyCalibration()">Apply calibration</button>
+                    <button onclick="resetCalibration()">Reset calibration</button>
+                </div>
+
+                <p id="calStatus" class="muted"></p>
+            </article>
+
+            <article class="panel">
+                <h2>Night mode</h2>
+
+                <div id="nightStatus" class="metric">—</div>
+
+                <button onclick="toggleNightMode()">Toggle night mode</button>
+
+                <h2 class="subhead">System status</h2>
+
+                <div id="systemStatus" class="details">—</div>
+
+                <button onclick="loadSystem()">Refresh system</button>
+            </article>
+
+        </div>
+    </section>
+
+    <!-- NETWORK -->
+    <section id="network" class="view">
+
+        <div class="grid two">
+
+            <article class="panel">
+                <h2>Network</h2>
+                <div id="networkInfo" class="details">—</div>
+                <button onclick="loadNetwork()">Refresh network</button>
+            </article>
+
+            <article class="panel">
+                <h2>Registered devices</h2>
+                <div id="deviceInfo" class="details">—</div>
+                <button onclick="loadDevices()">Refresh devices</button>
+            </article>
+
+        </div>
+    </section>
+
+    <footer id="lastUpdated" class="muted">
+        Waiting for controller connection.
+    </footer>
+
+</main>
+
+<div id="toast" role="status"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
